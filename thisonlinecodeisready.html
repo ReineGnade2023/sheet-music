@@ -1,0 +1,208 @@
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ABC Notation Editor + Audio</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 0 20px;
+            line-height: 1.6;
+            background: #f9fbfc;
+            color: #222;
+        }
+        h1 { color: #0d47a1; text-align: center; }
+        textarea {
+            width: 100%;
+            min-height: 180px;
+            font-family: monospace;
+            font-size: 15px;
+            padding: 12px;
+            border: 1px solid #777;
+            border-radius: 6px;
+            resize: vertical;
+        }
+        button {
+            display: block;
+            margin: 20px auto;
+            padding: 12px 30px;
+            font-size: 16px;
+            background: #1976d2;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:disabled { background: #aaa; cursor: wait; }
+        #status {
+            text-align: center;
+            font-weight: bold;
+            margin: 15px 0;
+            min-height: 30px;
+        }
+        #output {
+            min-height: 220px;
+            border: 2px dashed #666;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        #audio-controls { text-align: center; margin: 20px 0; }
+    </style>
+
+    <!-- ABCJS from jsDelivr CDN (latest stable as of 2025/2026) -->
+    <script src="https://cdn.jsdelivr.net/npm/abcjs@6.6.1/dist/abcjs-basic-min.min.js"></script>
+    <!-- Optional: audio control styles (recommended) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/abcjs@6.6.1/abcjs-audio.min.css">
+</head>
+<body>
+
+    <h1>ABC Editor + Playback (Online Version)</h1>
+    <p>Edit the ABC below, then click "Render + Play". Audio should work in modern browsers via Web Audio API.</p>
+
+    <textarea id="abcInput">
+X:1
+T:sonata59byHaydn
+%%score 1 2
+L:1/4
+Q:1/4=135
+M:3/4
+K:C
+%%stretchlast true
+V:1 treble nm="Harp Upper" snm="Hp"
+%%MIDI program 46
+V:2 bass nm="Harp Lower" snm="Hp"
+%%MIDI program 46
+V:1
+ z2 !f! G,/_B,/ | ^G,/C/ _B,/ z3/2 | z2 G/_E/ | D/F/ _E/ z3/2 |
+ _E/ z/ G/ z/ _B/ z/ | _B ^G/=G/ F/_E/ | D/>F/ ^G/ z3/2 | _B,/D/ C/_E/ D/ z/ |
+ z3 | D/F/ _E/G/ F/ z/ | z F/ z/ ^G/ z/ | c/ z/ c _B/^G/ |
+ G/F/ _E/_E/ _E/G/ | _B/ z3/2 _e/d/ | f/_e/ g/f/ ^g/=g/ | _b/^g/ =g/f/ _e/d/ |
+ c/B/ B z | D/_E/ _E/F,/ C/C,/ | ^G,/D,/ _E,/ z3/2 | z _B,,/ z/ _E,- |
+ E,3/2 D,/ z/ ^G,/- | G,2 ^G,/ z/ | _E2- E/ D/ | z/ ^G2- G/ |
+ G/ z/ c2- | c/B/ z/ [Fd]3/2- | [Fd] [_Ec]/ z/ [G_e]- | [Ge]/[Fd]/ [_Ec]/[D_B]/ [D_B] |
+ [CA]/ z/ G/F/ E/E/- | E/F/ z/ G/ F/E/ | E F/ z/ [^CG]/[=CF]/ | [_B,E]/ [_B,E]2- [B,E]/- |
+ [B,E]/4 [CF]2- [CF]3/4- | [CF]/4 z2 z3/4 |]
+V:2
+ z2 !f! G,,/_B,,/ | ^G,,/C,/ _B,,/ z3/2 | z2 G,/_E,/ | D,/F,/ _E,/ z3/2 |
+ _E,/ z/ G,/ z/ _B,/ z/ | _B, ^G,/^G,/ F,/_E,/ | D,/>F,/ ^G,/ z3/2 | z3 |
+ z3 | D,/F,/ _E,/G,/ F,/ z/ | z F,/ z/ ^G,/ z/ | C/ z/ C _B,/^G,/ |
+ G,/F,/ _E,/_E,/ _E,/G,/ | _B,/ z3/2 _E/D/ | F/_E/ G/F/ ^G/=G/ | _B/^G/ =G/F/ _E/D/ |
+ C/B,/ B, z | D,/_E,/ _E,/F,,/ C,/C,,/ | ^G,,/D,,/ _E,,/ z3/2 | z3 |
+ z3 | z3 | _E,2- E,/ D,/ | z/ ^G,2- G,/ |
+ G,/ z/ C2- | C/B,/ z/ [F,D]3/2- | [F,D] [_E,C]/ z/ [G,_E]- | [G,E]/[F,D]/ [_E,C]/[D,_B,]/ [D,_B,] |
+ [C,A,]/ z/ G,/F,/ E,/E,/- | E,/F,/ z/ G,/ F,/E,/ | E, F,/ z/ [^C,G,]/[^C,F,]/ | [_B,,E,]/ [_B,,E,]2- [B,,E,]/- |
+ [B,,E,]/4 [C,F,]2- [C,F,]3/4- | [C,F,]/4 z2 z3/4 |]
+    </textarea>
+
+    <button id="renderBtn" disabled>Loading ABCJS...</button>
+
+    <div id="status">Waiting for library to load…</div>
+    <div id="output"></div>
+    <div id="audio-controls"></div>
+
+    <script>
+        const status = document.getElementById('status');
+        const btn = document.getElementById('renderBtn');
+        const output = document.getElementById('output');
+        const audioDiv = document.getElementById('audio-controls');
+        const input = document.getElementById('abcInput');
+
+        let synthControl = null;
+
+        function checkLibrary() {
+            if (typeof ABCJS !== 'undefined' && typeof ABCJS.renderAbc === 'function') {
+                status.textContent = 'ABCJS loaded successfully! Click to render.';
+                status.style.color = 'green';
+                btn.disabled = false;
+                btn.textContent = 'Render + Enable Audio';
+            } else {
+                status.innerHTML = 'Failed to load ABCJS.<br>Check your internet or try refreshing.';
+                status.style.color = 'red';
+            }
+        }
+
+        // Give it time to load from CDN
+        window.addEventListener('load', () => setTimeout(checkLibrary, 800));
+        setTimeout(checkLibrary, 2000);  // backup check
+
+        btn.addEventListener('click', async () => {
+            output.innerHTML = '';
+            audioDiv.innerHTML = '';
+            status.textContent = 'Rendering…';
+
+            const abcText = input.value.trim();
+            if (!abcText) {
+                status.textContent = 'Please enter some ABC notation!';
+                status.style.color = 'orange';
+                return;
+            }
+
+            try {
+                // Render the sheet music
+                const tunes = ABCJS.renderAbc(output, abcText, {
+                    responsive: 'resize',
+                    scale: 1.25,
+                    staffwidth: 780,
+                    addClasses: true,
+                    viewportHorizontal: true
+                });
+
+                if (!tunes || tunes.length === 0) {
+                    status.textContent = 'No valid tune found – check ABC syntax.';
+                    status.style.color = 'orange';
+                    return;
+                }
+
+                status.textContent = 'Sheet music rendered!';
+                status.style.color = 'green';
+
+                // Audio setup – using publicly hosted FluidR3_GM soundfont
+                if (ABCJS.synth && ABCJS.synth.supportsAudio()) {
+                    const synth = new ABCJS.synth.CreateSynth();
+
+                    await synth.init({
+                        visualObj: tunes[0],
+                        // Reliable public soundfont location used in many abcjs demos
+                        soundFontUrl: ""
+                    });
+
+                    await synth.prime();
+
+                    // Load the standard audio controls
+                    synthControl = new ABCJS.synth.SynthController();
+                    synthControl.load(audioDiv, null, {
+                        displayRestart: true,
+                        displayPlay: true,
+                        displayProgress: true,
+                        displayWarp: true,       // tempo slider
+                        displayLoop: true,
+                        displayRestartReset: true
+                    });
+
+                    synthControl.setTune(tunes[0], false);
+
+                    audioDiv.insertAdjacentHTML('beforeend',
+                        '<p style="color:green; margin-top:12px;">▶ Click the play button above to hear it!</p>'
+                    );
+                } else {
+                    audioDiv.innerHTML = '<p style="color:orange;">Audio not supported in this browser (needs Web Audio API).</p>';
+                }
+
+            } catch (err) {
+                console.error('Error:', err);
+                status.textContent = 'Error: ' + (err.message || 'See browser console (F12)');
+                status.style.color = 'red';
+            }
+        });
+    </script>
+
+</body>
+</html>
